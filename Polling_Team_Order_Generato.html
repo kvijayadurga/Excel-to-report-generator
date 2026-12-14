@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polling Personnel Team Order Generator</title>
+<!-- SheetJS reads .xlsx files in the browser. Internet is required to load this library. -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="window.__xlsxLoadFailed=true;"></script>
+<style>
+:root{--ink:#111;--line:#222}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f5;color:#171717;font:14px Arial,sans-serif}
+.app{max-width:1100px;margin:24px auto;padding:0 16px}
+.panel{background:#fff;border:1px solid #d8dde5;border-radius:10px;padding:18px;margin-bottom:16px}
+h1{font-size:22px;margin:0 0 8px}
+.note{color:#555;line-height:1.45;margin:0 0 14px}
+.controls{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:12px}
+label{display:block;font-weight:600;font-size:12px;margin-bottom:5px}
+input,select,textarea{width:100%;padding:9px;border:1px solid #c7ccd4;border-radius:6px;font:14px Arial}
+.group-search-field{max-width:160px}
+#groupSearch{width:120px;max-width:100%}
+textarea{min-height:62px;resize:vertical}
+.field{min-width:0}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+button{border:0;border-radius:6px;padding:10px 15px;background:#173b66;color:#fff;font-weight:600;cursor:pointer}
+button.secondary{background:#4c5562}
+button:disabled{opacity:.45;cursor:not-allowed}
+#status{margin-top:10px;color:#245b35;font-weight:600}
+#preview{margin-top:18px}
+.report{width:210mm;min-height:297mm;margin:0 auto 18px;background:white;padding:17mm 17mm 15mm;box-shadow:0 2px 12px #0002;color:#111;font:11pt "Times New Roman",serif;page-break-after:always;position:relative;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}
+.report h2{text-align:center;font:bold 12pt Arial,sans-serif;margin:0 0 3px}
+.report .subhead{text-align:center;font:bold 10pt Arial,sans-serif;margin:0 0 13px}
+.report .orderline>*{min-width:0;overflow-wrap:anywhere}
+.report .orderline{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid #111;padding-bottom:4px;font-weight:bold;margin:14px 0}
+.report .under{text-decoration:underline;font-weight:bold;margin:12px 0 7px}
+.report p{line-height:1.4;margin:5px 0;text-align:left;overflow-wrap:anywhere;word-break:break-word}
+.report table{width:100%;border-collapse:collapse;margin:12px 0;font:9pt Arial,sans-serif;table-layout:fixed}
+.report th,.report td{border:1px solid #333;padding:6px;vertical-align:top;overflow-wrap:anywhere}
+.report th{text-align:center;font-weight:bold}
+.report .teamhead{font-weight:bold;text-align:center}
+.report .teamno{width:8%;padding:2px 1px;text-align:center;vertical-align:middle;font-weight:bold;font-size:18pt;color:#000}
+.report .role{width:20%;font-weight:bold}
+.report .details{width:72%}
+.report .instructions{margin-top:10px}
+.report .sign {
+    width: fit-content;
+    margin: 22px 0 15px auto;
+    font-weight: bold;
+    line-height: 1.6;
+    text-align: center;
+}
+.report .authority-signature{display:block;max-width:180px;max-height:70px;object-fit:contain;margin:0 auto 5px}
+.report .signer,
+.report .district {
+    text-align: center;
+}
+.report .cut{text-align:center;border-top:1px dashed #555;padding-top:9px;margin-top:16px;font-weight:bold}
+.report .ack{text-align:center;font-weight:bold;margin:12px 0}
+.report .acktext{min-height:55px}
+.report .meta{font-size:9pt}
+.smallprint{font-size:11px;color:#666;margin-top:8px}
+@media(max-width:800px){.controls{grid-template-columns:1fr 1fr}.report{width:100%;min-height:auto;padding:22px}}
+@media print{
+ @page{size:A4;margin:0}
+ body{background:#fff}
+ .app>.panel,#preview .preview-label{display:none!important}
+ #preview{margin:0}
+ .report{width:210mm;height:297mm;min-height:297mm;margin:0;padding:16mm 16mm 13mm;box-shadow:none;page-break-after:always;break-after:page}
+ .report:last-child{page-break-after:auto;break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="app">
+ <section class="panel">
+  <h1>Polling Personnel – Team Order Generator</h1>
+  <p class="note">Upload your GROUP_DET Excel file, enter the official order/training/polling details, then generate and print the reports. One team order will be created per Excel row. Empty officer columns are skipped.</p>
+  <div class="field" style="max-width:430px;margin-bottom:15px">
+   <label>Upload Excel (.xlsx / .xls)</label><input id="file" type="file" accept=".xlsx,.xls">
+  </div>
+  <div class="controls">
+   <div class="field"><label>Proceedings / Authority heading</label><input id="authority" value="Proceedings of the District Election Authority & District Collector, East Godavari District"></div>
+   <div class="field"><label>Present / Officer name</label><input id="present" value=""></div>
+   <div class="field"><label>Order title</label><input id="title" value="TEAM ORDER FOR POLLING PERSONNEL"></div>
+   <div class="field"><label>Order No.</label><input id="orderNo" value="Ele/31/2026"></div>
+   <div class="field"><label>Order Date</label><input id="orderDate" value="27/11/2026"></div>
+   <div class="field"><label>Election description</label><input id="election" value="elections to the Ward Members and Sarpanch of Gram Panchayats"></div>
+   <div class="field"><label>Legal / reference line</label><input id="legal" value="under Section 210(2) of the AP Panchayat Raj Act 1994 of Andhra Pradesh."></div>
+   <div class="field"><label>Training centre / venue</label><input id="training" value="MANDAL PARISHAD OFFICE"></div>
+   <div class="field"><label>Training date & time</label><input id="trainingWhen" value="30/11/2026 at 09.00 AM to 12.00 PM"></div>
+   <div class="field"><label>Distribution centre / venue</label><input id="distribution" value="MANDAL PRAJA PARISHAD"></div>
+   <div class="field"><label>Distribution date & time</label><input id="distributionWhen" value="01/12/2026 at 7.00 AM"></div>
+   <div class="field"><label>Polling date & time</label><input id="pollingWhen" value="02/12/2026 from 7.00 AM to 1.00 PM"></div>
+   <div class="field"><label>Counting start time</label><input id="counting" value="2.00 PM"></div>
+   <div class="field"><label>Signing authority</label><input id="signer" value="District Election Authority & District Collector"></div>
+   <div class="field"><label>Upload Signature (PNG / JPG)</label><input id="signatureFile" type="file" accept="image/png,image/jpeg"></div>
+   <div class="field"><label>District</label><input id="district" value="East Godavari District"></div>
+   <div class="field"><label>Filter Mandal (optional)</label><select id="mandal"><option value="">All Mandals</option></select></div>
+   <div class="field group-search-field"><label>Search Group No. (optional)</label><input id="groupSearch" type="text" inputmode="numeric" placeholder="e.g. 15"></div>
+  </div>
+  <div class="actions">
+   <button id="generate" disabled>Generate Reports</button>
+   <button id="print" class="secondary" disabled>Print / Save as PDF</button>
+   <button id="download" class="secondary" disabled>Download Generated HTML</button>
+  </div>
+  <div id="status">Please upload the Excel file to begin.</div>
+  <div class="smallprint">Note: This page uses the SheetJS library from a CDN, so an internet connection is needed while opening this HTML file. Verify all official dates, order number, statutory wording and instructions before issuing.</div>
+ </section>
+ <div id="preview"></div>
+</div>
+<script>
+let records=[], generatedHtml='', signatureDataUrl='';
+const $=id=>document.getElementById(id);
+const clean=v=>(v===null||v===undefined||String(v).trim()===''?'':String(v).trim());
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function get(row,key){return clean(row[key]);}
+function officer(row,role,name,dept,desg,office,work,mobile,id){
+ const n=get(row,name); if(!n)return null;
+ const parts=[];
+ if(get(row,desg))parts.push(get(row,desg));
+ if(get(row,dept))parts.push(get(row,dept));
+ if(get(row,office))parts.push(get(row,office));
+ if(get(row,work))parts.push('Working Mandal: '+get(row,work));
+ if(get(row,mobile))parts.push('Mobile: '+get(row,mobile).replace(/\.0$/,''));
+ if(get(row,id))parts.push('Elect ID: '+get(row,id).replace(/\.0$/,''));
+ return {role,name:n,details:parts.join(', ')};
+}
+function officers(r){
+ return [
+  officer(r,'PRESIDING OFFICER (PO)','PO_EMP_NAME','Po_dept','PO_EMP_DESG','PO_OFF_NAME','PO_WORK_MANDAL','PO_MOBILE','PO_ELECT_IDNO'),
+  officer(r,'ASSISTANT PRESIDING OFFICER (APO)','APO_EMP_NAME','Apo_dept','APO_EMP_DESG','APO_OFF_NAME','APO_WORK_MANDAL','APO_MOBILE','APO_ELECT_IDNO'),
+  officer(r,'OTHER POLLING OFFICER (OPO1)','OPO_EMP_NAME_1','Opo1_dept','OPO_EMP_DESG_1','OPO_OFF_NAME_1','OPO_WORK_MANDAL_1','OPO_MOBILE_1','OPO_ELECT_IDNO_1'),
+  officer(r,'OTHER POLLING OFFICER (OPO2)','OPO_EMP_NAME_2','Opo2_dept','OPO_EMP_DESG_2','OPO_OFF_NAME_2','OPO_WORK_MANDAL_2','OPO_MOBILE_2','OPO_ELECT_IDNO_2'),
+  officer(r,'OTHER POLLING OFFICER (OPO3)','OPO_EMP_NAME_3','Opo3_dept','OPO_EMP_DESG_3','OPO_OFF_NAME_3','OPO_WORK_MANDAL_3','OPO_MOBILE_3','OPO_ELECT_IDNO_3'),
+  officer(r,'OTHER POLLING OFFICER (OPO4)','OPO_EMP_NAME_4','Opo4_dept','OPO_EMP_DESG_4','OPO_OFF_NAME_4','OPO_WORK_MANDAL_4','OPO_MOBILE_4','OPO_ELECT_IDNO_4')
+ ].filter(Boolean);
+}
+function val(id){return esc($(id).value)}
+function buildReport(r,index){
+ const os=officers(r);
+ const cells=os.map((o,i)=>`<tr>${i===0?`<td class="teamno" rowspan="${os.length}">${esc(get(r,'GROUP_NO'))}</td>`:''}<td class="role">${esc(o.role)}:</td><td class="details"><b>${esc(o.name)}</b>${o.details?'<br>'+esc(o.details):''}</td></tr>`).join('');
+ const ps=[get(r,'POST_PSNO'),get(r,'POST_PSNAME')].filter(Boolean).join(' – ');
+ const ward=get(r,'POST_WARD_NO');
+ const instructions=[
+  `POs are directed to report the training centre at <b>${val('training')}</b> on <b>${val('trainingWhen')}</b>.`,
+  `You are directed to report at <b>${val('distribution')}</b>${get(r,'POST_MAND_NAME')?' , '+esc(get(r,'POST_MAND_NAME'))+' Mandal':''} on <b>${val('distributionWhen')}</b>.`,
+  `The poll will be held on <b>${val('pollingWhen')}</b>. Counting will start from <b>${val('counting')}</b>.`,
+  `No exemption for Election Duty. Failure to attend Election Duty will be viewed seriously. Defaulting Officers are liable for disciplinary action.`
+ ];
+ return `<article class="report">
+ <h2>${val('authority')}</h2>${$('present').value.trim()?`<div class="subhead">Present: ${val('present')}</div>`:''}
+ <div class="subhead">${val('title')}</div>
+ <div class="orderline"><span>Order No. ${val('orderNo')}</span><span>Date: ${val('orderDate')}</span></div>
+ <div class="under">ORDER:</div>
+ <p>1. I hereby appoint the following officer as Presiding Officer (PO) / Other Polling Officer for the ${val('election')}, <b>${esc(get(r,'POST_MAND_NAME'))} Mandal</b>, ${val('district')} ${val('legal')}</p>
+ <table><colgroup><col style="width:8%"><col style="width:20%"><col style="width:72%"></colgroup><tr><th colspan="3" class="teamhead">Team Details – ${esc(get(r,'POST_MAND_NAME'))} Mandal<br>Group No.: ${esc(get(r,'GROUP_NO'))}${ps?' &nbsp; | &nbsp; Polling Station: '+esc(ps):''}${ward?' &nbsp; | &nbsp; Ward: '+esc(ward):''}</th></tr>${cells}</table>
+ <div class="instructions"><p>2. ${instructions[0]}</p><p>3. ${instructions[1]}</p><p>4. ${instructions[2]}</p><p>5. ${instructions[3]}</p></div>
+<div class="sign">
+    ${signatureDataUrl ? `<img class="authority-signature" src="${signatureDataUrl}" alt="Signing authority signature">` : ''}
+    <div class="signer">${val('signer')}</div>
+    <div class="district">${val('district')}</div>
+</div>
+ <div class="cut">✂ ************************ Cut Here ************************ ✂</div>
+ <div class="ack">ACKNOWLEDGEMENT</div>
+ <p class="acktext">I acknowledge the receipt of appointment order of PO/OPO letter No. ${val('orderNo')} Dt: ${val('orderDate')} of ${val('authority')}.</p>
+ <p>Signature of Presiding Officer: __________________________ &nbsp;&nbsp; Date: ______________</p>
+ </article>`;
+}
+function generate(){
+  const mandal=$('mandal').value;
+  const q=$('groupSearch').value.trim();
+  // Compare the complete Group No value, never a partial substring.
+  const normalizeGroupNo=v=>String(v??'').trim().replace(/\.0+$/,'');
+  const filtered=records.filter(r=>
+    (!mandal||get(r,'POST_MAND_NAME')===mandal) &&
+    (!q||normalizeGroupNo(get(r,'GROUP_NO'))===normalizeGroupNo(q))
+  );
+  if(!filtered.length){$('status').textContent='No matching records found.';return;}
+  const docs=filtered.map((r,i)=>buildReport(r,i)).join('');
+  $('preview').innerHTML=`<div class="preview-label panel"><b>Preview:</b> ${filtered.length} team order(s). Use Print / Save as PDF to export.</div>${docs}`;
+  generatedHtml=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Polling Personnel Team Orders</title><style>${document.querySelector('style').textContent}</style></head><body>${docs}</body></html>`;
+  $('print').disabled=false;$('download').disabled=false;
+  $('status').textContent=`Generated ${filtered.length} team order(s) from ${records.length} Excel row(s).`;
+}
+$('file').addEventListener('change',async e=>{
+ const f=e.target.files && e.target.files[0];
+ if(!f)return;
+ $('generate').disabled=true;
+ $('print').disabled=true;
+ $('download').disabled=true;
+ $('status').textContent='Reading Excel file...';
+ if(!window.XLSX){
+   $('status').textContent='Excel reader did not load. Please connect to the internet, refresh this page, and select the Excel file again.';
+   return;
+ }
+ try{
+  const data=await f.arrayBuffer();
+  const wb=XLSX.read(data,{type:'array'});
+  if(!wb.SheetNames || !wb.SheetNames.length)throw new Error('No worksheet found in this Excel file.');
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  records=XLSX.utils.sheet_to_json(ws,{defval:''});
+  if(!records.length)throw new Error('No data rows found in the first worksheet.');
+  const mandals=[...new Set(records.map(r=>get(r,'POST_MAND_NAME')).filter(Boolean))].sort();
+  $('mandal').innerHTML='<option value="">All Mandals</option>'+mandals.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  $('generate').disabled=false;
+  $('status').textContent=`Loaded ${records.length} rows from sheet "${wb.SheetNames[0]}". Found ${mandals.length} Mandal(s).`;
+ }catch(err){
+  records=[];
+  $('status').textContent='Excel read error: '+(err && err.message ? err.message : String(err));
+ }
+});
+$('signatureFile').addEventListener('change',e=>{
+ const file=e.target.files && e.target.files[0];
+ if(!file){signatureDataUrl='';return;}
+ if(!['image/png','image/jpeg'].includes(file.type)){
+   alert('Please select a PNG or JPG signature image.');
+   e.target.value='';signatureDataUrl='';return;
+ }
+ if(file.size>5*1024*1024){
+   alert('Please select an image smaller than 5 MB.');
+   e.target.value='';signatureDataUrl='';return;
+ }
+ const reader=new FileReader();
+ reader.onload=()=>{
+   signatureDataUrl=String(reader.result || '');
+   if($('preview').querySelector('.report'))generate();
+   $('status').textContent='Signature image loaded. Generate the reports to include it in every team order.';
+ };
+ reader.onerror=()=>{signatureDataUrl='';$('status').textContent='Could not read the signature image. Please select it again.';};
+ reader.readAsDataURL(file);
+});
+if(!window.XLSX){$('status').textContent='Excel reader did not load. Connect to the internet and refresh this page before selecting Excel.';}
+$('generate').addEventListener('click',generate);
+$('print').addEventListener('click',()=>window.print());
+$('download').addEventListener('click',()=>{
+ const blob=new Blob([generatedHtml],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='Polling_Team_Orders.html';a.click();URL.revokeObjectURL(url);
+});
+</script>
+</body></html>
